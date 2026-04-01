@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🗜️ Data Squeezer — Live Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #07111f; color: #cdd6f4; font-family: 'Segoe UI', sans-serif; padding: 24px; }
+  h1 { text-align: center; color: #f0a500; font-size: 1.8em; margin-bottom: 20px; }
+
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 16px; margin-bottom: 24px;
+  }
+  .card {
+    background: #0f1f38; border-radius: 14px; padding: 18px; text-align: center;
+    border: 1px solid #1e3a5f;
+  }
+  .card h3 { color: #89b4fa; font-size: 0.85em; text-transform: uppercase; margin-bottom: 8px; }
+  .card .val { font-size: 2em; font-weight: 700; color: #f0a500; }
+  .card small { color: #6c7086; font-size: 0.8em; }
+
+  .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+  .chart-box { background: #0f1f38; border-radius: 14px; padding: 16px; border: 1px solid #1e3a5f; }
+  .chart-box h3 { color: #89b4fa; margin-bottom: 12px; font-size: 0.9em; }
+
+  .alerts { background: #0f1f38; border-radius: 14px; padding: 16px; border: 1px solid #1e3a5f; }
+  .alerts h3 { color: #f38ba8; margin-bottom: 10px; }
+  .alert-item { padding: 8px 10px; margin: 4px 0; background: #2a0a0a; border-radius: 8px;
+    border-left: 3px solid #f38ba8; font-size: 0.85em; color: #f38ba8; }
+  .no-alert { color: #6c7086; font-size: 0.85em; }
+
+  canvas { max-height: 220px; }
+</style>
+</head>
+<body>
+
+<h1>🗜️ High-Frequency Data Squeezer — Live Dashboard</h1>
+
+<div class="cards">
+  <div class="card"><h3>Temperature</h3><div class="val" id="c-temp">--</div><small>°C</small></div>
+  <div class="card"><h3>Pressure</h3>   <div class="val" id="c-pres">--</div><small>kPa</small></div>
+  <div class="card"><h3>Vibration</h3>  <div class="val" id="c-vib">--</div><small>Hz</small></div>
+  <div class="card"><h3>Humidity</h3>   <div class="val" id="c-hum">--</div><small>%</small></div>
+  <div class="card"><h3>Packets</h3>    <div class="val" id="c-pkts">0</div><small>received</small></div>
+  <div class="card"><h3>Anomalies</h3>  <div class="val" id="c-anom">0</div><small>detected</small></div>
+  <div class="card"><h3>Data Saved</h3> <div class="val" id="c-saved">--</div><small>KB saved</small></div>
+  <div class="card"><h3>Compression</h3><div class="val" id="c-ratio">20:1</div><small>ratio</small></div>
+</div>
+
+<div class="charts">
+  <div class="chart-box"><h3>🌡️ Temperature & Pressure</h3><canvas id="chart1"></canvas></div>
+  <div class="chart-box"><h3>📳 Vibration & Humidity</h3>  <canvas id="chart2"></canvas></div>
+</div>
+
+<div class="alerts">
+  <h3>🚨 Anomaly Log</h3>
+  <div id="alert-log"><p class="no-alert">No anomalies yet...</p></div>
+</div>
+
+<script>
+const labels = [];
+const tempD=[], presD=[], vibD=[], humD=[];
+
+function makeChart(id, datasets) {
+  return new Chart(document.getElementById(id).getContext('2d'), {
+    type: 'line',
+    data: { labels, datasets },
+    options: {
+      animation: false,
+      plugins: { legend: { labels: { color: '#cdd6f4' } } },
+      scales: {
+        x: { ticks: { color: '#6c7086', maxTicksLimit: 8 }, grid: { color: '#1e3a5f' } },
+        y: { ticks: { color: '#6c7086' }, grid: { color: '#1e3a5f' } }
+      }
+    }
+  });
+}
+
+const chart1 = makeChart('chart1', [
+  { label: 'Temperature', data: tempD, borderColor: '#f0a500', backgroundColor: 'rgba(240,165,0,0.1)', tension: 0.3, fill: true },
+  { label: 'Pressure',    data: presD, borderColor: '#4fc3f7', backgroundColor: 'rgba(79,195,247,0.1)', tension: 0.3, fill: true },
+]);
+const chart2 = makeChart('chart2', [
+  { label: 'Vibration',   data: vibD,  borderColor: '#a6e3a1', backgroundColor: 'rgba(166,227,161,0.1)', tension: 0.3, fill: true },
+  { label: 'Humidity',    data: humD,  borderColor: '#cba6f7', backgroundColor: 'rgba(203,166,247,0.1)', tension: 0.3, fill: true },
+]);
+
+let totalBytesSaved = 0;
+
+async function fetchLatest() {
+  try {
+    const [latestRes, statsRes] = await Promise.all([
+      fetch('/api/latest'), fetch('/api/stats')
+    ]);
+    const latest = await latestRes.json();
+    const stats  = await statsRes.json();
+
+    if (!latest.sensors) return;
+
+    const s = latest.sensors;
+    document.getElementById('c-temp').innerText = s.temperature?.mean ?? '--';
+    document.getElementById('c-pres').innerText = s.pressure?.mean    ?? '--';
+    document.getElementById('c-vib').innerText  = s.vibration?.mean   ?? '--';
+    document.getElementById('c-hum').innerText  = s.humidity?.mean    ?? '--';
+    document.getElementById('c-pkts').innerText = stats.total_packets;
+    document.getElementById('c-anom').innerText = stats.total_anomalies;
+
+    // Estimate savings: compressed bytes received vs raw estimate
+    const rawEstimate = stats.total_packets * 20 * 4 * 8; // 20 readings * 4 sensors * 8 bytes
+    const saved = Math.max(0, rawEstimate - stats.bytes_received);
+    document.getElementById('c-saved').innerText = (saved / 1024).toFixed(1);
+
+    const t = new Date().toLocaleTimeString();
+    labels.push(t);
+    tempD.push(s.temperature?.mean ?? null);
+    presD.push(s.pressure?.mean    ?? null);
+    vibD.push(s.vibration?.mean    ?? null);
+    humD.push(s.humidity?.mean     ?? null);
+
+    if (labels.length > 25) {
+      [labels, tempD, presD, vibD, humD].forEach(a => a.shift());
+    }
+    chart1.update(); chart2.update();
+
+    // Anomalies
+    if (latest.anomalies && latest.anomalies.length > 0) {
+      const log = document.getElementById('alert-log');
+      latest.anomalies.forEach(a => {
+        const div = document.createElement('div');
+        div.className = 'alert-item';
+        div.innerText = `🚨 ${a.sensor.toUpperCase()} spike detected — value: ${a.value} (${a.reason}) @ ${new Date(latest.timestamp * 1000).toLocaleTimeString()}`;
+        log.prepend(div);
+      });
+      // Keep only last 10
+      while (log.children.length > 10) log.removeChild(log.lastChild);
+    }
+
+  } catch(e) { console.log("Waiting for data...", e); }
+}
+
+setInterval(fetchLatest, 1500);
+fetchLatest();
+</script>
+</body>
+</html>
