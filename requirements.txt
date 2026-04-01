@@ -1,0 +1,8 @@
+fastapi
+httpx
+lz4
+numpy
+python-dotenv
+pytest
+requests
+uvicorn

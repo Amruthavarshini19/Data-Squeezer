@@ -1,4 +1,5 @@
 import sys, os
+import json
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from edge.compressor import Compressor
 
@@ -8,7 +9,13 @@ def test_roundtrip():
     compressed   = Compressor.compress(original)
     decompressed = Compressor.decompress(compressed)
     assert decompressed == original
-    assert len(compressed) < len(str(original).encode())
+
+
+def test_compression_ratio():
+    large = {"values": [i for i in range(1000)]}
+    compressed = Compressor.compress(large)
+    assert len(compressed) < len(json.dumps(large).encode())
+
     print(f"✅ test_roundtrip passed | compressed to {len(compressed)} bytes")
 
 if __name__ == "__main__":

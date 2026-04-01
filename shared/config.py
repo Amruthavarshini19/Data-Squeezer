@@ -18,24 +18,3 @@ PRIORITY_HIGH      = 1         # Anomaly packets
 PRIORITY_NORMAL    = 5         # Regular compressed packets
 CLOUD_PORT         = 8000
 EDGE_DB_PATH       = "data/edge_buffer.db"
-```
-
----
-
-## `requirements.txt`
-```
-fastapi
-uvicorn[standard]
-lz4
-httpx
-python-dotenv
-aiofiles
-numpy
-```
-
----
-
-## `.env`
-```
-CLOUD_URL=http://localhost:8000
-API_KEY=supersecretkey123

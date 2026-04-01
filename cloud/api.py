@@ -73,5 +73,18 @@ def get_latest():
 @app.get("/", response_class=HTMLResponse)
 async def dashboard():
     html_path = os.path.join(os.path.dirname(__file__), "dashboard.html")
-    with open(html_path) as f:
-        return f.read()
+    print(f"[DEBUG] Dashboard path: {html_path}, exists: {os.path.exists(html_path)}")
+    if not os.path.exists(html_path):
+        raise HTTPException(status_code=500, detail=f"Dashboard file not found: {html_path}")
+    try:
+        with open(html_path, "r", encoding="utf-8") as f:
+            content = f.read()
+            print(f"[DEBUG] Dashboard content length: {len(content)}")
+            return content
+    except Exception as e:
+        print(f"[DEBUG] Dashboard read error: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to load dashboard: {e}")
+
+@app.get("/health")
+def health_check():
+    return {"status": "ok", "time": time.time()}
